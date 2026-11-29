@@ -34,17 +34,25 @@ try {
     $filename = time() . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
 
     $type = ($_GET['type'] ?? $_POST['type'] ?? 'media-thumbnails') === 'avatar' ? 'avatars' : 'media-thumbnails';
-    $dir = dirname(__DIR__) . '/uploads/' . $type . '/' . $userId;
+    $baseUploads = dirname(__DIR__) . '/uploads';
+    if (!is_dir($baseUploads)) {
+        @mkdir($baseUploads, 0777, true);
+        @chmod($baseUploads, 0777);
+    }
+
+    $dir = $baseUploads . '/' . $type . '/' . $userId;
     if (!is_dir($dir)) {
-        if (!@mkdir($dir, 0755, true)) {
-            jsonResponse(['error' => "Gagal membuat folder upload di server (/uploads/$type)"], 500);
+        if (!@mkdir($dir, 0777, true)) {
+            jsonResponse(['error' => "Gagal membuat folder upload di server (/uploads/$type). Cek permission folder uploads."], 500);
         }
+        @chmod($dir, 0777);
     }
 
     $dest = $dir . '/' . $filename;
     if (!move_uploaded_file($file['tmp_name'], $dest)) {
-        jsonResponse(['error' => 'Gagal menyimpan file ke server. Cek permission folder uploads.'], 500);
+        jsonResponse(['error' => 'Gagal menyimpan file ke server. Jalankan: docker compose exec app chmod -R 777 /var/www/html/uploads'], 500);
     }
+    @chmod($dest, 0666);
 
     // Return relative URL
     $url = '/uploads/' . $type . '/' . $userId . '/' . $filename;
