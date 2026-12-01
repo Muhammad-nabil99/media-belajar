@@ -62,16 +62,12 @@
         setTimeout(function () { clearInterval(checkCb); }, 5000);
       }
 
-      //    if (typeof window.TURNSTILE_ENABLED !== 'undefined') {
-      //      if (!window.TURNSTILE_ENABLED) {
-      //        enableBypass();
-      //      }
-      //      return;
-      //    }
-
-      window.TURNSTILE_ENABLED = false;
-      enableBypass();
-      return;
+      if (typeof window.TURNSTILE_ENABLED !== 'undefined') {
+        if (!window.TURNSTILE_ENABLED) {
+          enableBypass();
+        }
+        return;
+      }
 
       try {
         var xhr = new XMLHttpRequest();
@@ -79,6 +75,9 @@
         xhr.send(null);
         if (xhr.status === 200) {
           var data = JSON.parse(xhr.responseText);
+          if (data && data.turnstile_site_key) {
+            window.TURNSTILE_SITE_KEY = data.turnstile_site_key;
+          }
           if (data && data.turnstile_enabled === false) {
             window.TURNSTILE_ENABLED = false;
             enableBypass();

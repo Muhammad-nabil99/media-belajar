@@ -15,7 +15,9 @@ services:
       - DB_NAME=media_belajar
       - DB_USER=media_user
       - DB_PASS=media_password_rahasia
-      - TURNSTILE_ENABLED=false
+      - TURNSTILE_ENABLED=true
+      - TURNSTILE_SITE_KEY=0x4AAAAAAGalM1vBlKopDCJP
+      - TURNSTILE_SECRET_KEY=0x4AAAAAAGalM57N4h8a9DAp6zS08GS3Ues
     depends_on:
       - db
     networks:

@@ -9,7 +9,8 @@ require_once __DIR__ . '/api/config.php';
 $html = file_get_contents(__DIR__ . '/index.html');
 
 $isTurnstile = defined('TURNSTILE_ENABLED') && TURNSTILE_ENABLED ? 'true' : 'false';
-$html = str_replace('</head>', "  <script>window.TURNSTILE_ENABLED = {$isTurnstile};</script>\n  </head>", $html);
+$turnstileSiteKey = json_encode(defined('TURNSTILE_SITE_KEY') ? TURNSTILE_SITE_KEY : '0x4AAAAAAGalM1vBlKopDCJP');
+$html = preg_replace('/<head>/i', "<head>\n  <script>window.TURNSTILE_ENABLED = {$isTurnstile}; window.TURNSTILE_SITE_KEY = {$turnstileSiteKey};</script>", $html, 1);
 
 $requestUri = $_SERVER['REQUEST_URI'] ?? '';
 $path = parse_url($requestUri, PHP_URL_PATH);

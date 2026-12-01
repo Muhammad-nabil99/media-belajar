@@ -57,9 +57,89 @@ define('DB_CHARSET', 'utf8mb4');
 define('JWT_SECRET', getEnvVar('JWT_SECRET', 'change-this-secret-in-env'));
 define('JWT_EXPIRY', 60 * 60 * 24 * 7); // 7 days
 
-// ── Turnstile Setting (true/false) ──────────────────────────────────
+// ── Turnstile Setting (true/false & keys) ───────────────────────────
 $turnstileRaw = strtolower(trim(getEnvVar('TURNSTILE_ENABLED', getEnvVar('VITE_TURNSTILE_ENABLED', 'true'))));
 define('TURNSTILE_ENABLED', !in_array($turnstileRaw, ['false', '0', 'off', 'no'], true));
+define('TURNSTILE_SITE_KEY', getEnvVar('TURNSTILE_SITE_KEY', getEnvVar('VITE_TURNSTILE_SITE_KEY', '0x4AAAAAAGalM1vBlKopDCJP')));
+define('TURNSTILE_SECRET_KEY', getEnvVar('TURNSTILE_SECRET_KEY', '0x4AAAAAAGalM57N4h8a9DAp6zS08GS3Ues'));
+
+function verifyTurnstileToken(?string $token): array {
+    if (!defined('TURNSTILE_ENABLED') || !TURNSTILE_ENABLED) {
+        return ['ok' => true];
+    }
+
+    $token = trim((string) $token);
+    if ($token === '') {
+        return [
+            'ok'    => false,
+            'error' => 'Harap selesaikan verifikasi Captcha (Cloudflare Turnstile) terlebih dahulu.',
+        ];
+    }
+
+    $secret = defined('TURNSTILE_SECRET_KEY') ? TURNSTILE_SECRET_KEY : '';
+    if ($secret === '') {
+        return [
+            'ok'    => false,
+            'error' => 'Konfigurasi Secret Key Cloudflare Turnstile belum diatur di server.',
+        ];
+    }
+
+    $remoteIp = $_SERVER['HTTP_CF_CONNECTING_IP']
+        ?? (isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]) : null)
+        ?? ($_SERVER['REMOTE_ADDR'] ?? '');
+
+    $postFields = [
+        'secret'   => $secret,
+        'response' => $token,
+    ];
+    if ($remoteIp !== '') {
+        $postFields['remoteip'] = $remoteIp;
+    }
+
+    $verifyUrl = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+    $rawResponse = false;
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init($verifyUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => http_build_query($postFields),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
+        ]);
+        $rawResponse = curl_exec($ch);
+        curl_close($ch);
+    } else {
+        $ctx = stream_context_create([
+            'http' => [
+                'method'  => 'POST',
+                'header'  => "Content-Type: application/x-www-form-urlencoded\r\n",
+                'content' => http_build_query($postFields),
+                'timeout' => 10,
+            ],
+        ]);
+        $rawResponse = @file_get_contents($verifyUrl, false, $ctx);
+    }
+
+    if ($rawResponse === false) {
+        return [
+            'ok'    => false,
+            'error' => 'Gagal menghubungi server verifikasi Cloudflare Turnstile. Silakan coba lagi.',
+        ];
+    }
+
+    $result = json_decode($rawResponse, true);
+    if (!is_array($result) || empty($result['success'])) {
+        return [
+            'ok'    => false,
+            'error' => 'Verifikasi Captcha gagal atau sudah kedaluwarsa. Silakan centang ulang verifikasi Captcha.',
+            'codes' => $result['error-codes'] ?? [],
+        ];
+    }
+
+    return ['ok' => true];
+}
 
 // ── CORS ─────────────────────────────────────────────────────────────
 // ── Ensure Clean JSON Output & Error Handling ────────────────────────

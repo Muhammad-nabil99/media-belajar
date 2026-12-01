@@ -49,6 +49,16 @@ function ensureRegistrationTables(PDO $db): void {
         // Abaikan jika tabel belum ada atau sudah bertipe VARCHAR
     }
 
+    // Pastikan tabel profiles memiliki kolom requested_role untuk menyimpan peran yang diajukan saat registrasi
+    try {
+        $colCheck = $db->query("SHOW COLUMNS FROM `profiles` LIKE 'requested_role'");
+        if ($colCheck && !$colCheck->fetch()) {
+            $db->exec("ALTER TABLE `profiles` ADD COLUMN `requested_role` VARCHAR(50) NULL DEFAULT NULL AFTER `instansi`");
+        }
+    } catch (\Throwable $t) {
+        // Abaikan jika tabel profiles belum tersedia
+    }
+
     // Inisialisasi pengaturan awal dengan kondisi TERTUTUP jika belum pernah ada
     $defaults = [
         'registration_enabled'       => '0',

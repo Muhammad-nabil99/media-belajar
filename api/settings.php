@@ -33,7 +33,8 @@ function handleGet(): void {
     $regStatus = calculateRegistrationStatus($raw);
 
     $result = [
-        'turnstile_enabled' => defined('TURNSTILE_ENABLED') ? TURNSTILE_ENABLED : true,
+        'turnstile_enabled'  => defined('TURNSTILE_ENABLED') ? TURNSTILE_ENABLED : true,
+        'turnstile_site_key' => defined('TURNSTILE_SITE_KEY') ? TURNSTILE_SITE_KEY : '0x4AAAAAAGalM1vBlKopDCJP',
     ];
 
     // Sertakan semua setting umum dari database

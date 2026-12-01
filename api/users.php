@@ -40,6 +40,22 @@ function handleGet(): void {
     checkAdmin();
     $db = getDB();
 
+    // Pastikan kolom requested_role tersedia di profiles
+    $hasRequestedRole = false;
+    try {
+        $colCheck = $db->query("SHOW COLUMNS FROM `profiles` LIKE 'requested_role'");
+        if ($colCheck && $colCheck->fetch()) {
+            $hasRequestedRole = true;
+        } else {
+            $db->exec("ALTER TABLE `profiles` ADD COLUMN `requested_role` VARCHAR(50) NULL DEFAULT NULL AFTER `instansi`");
+            $hasRequestedRole = true;
+        }
+    } catch (\Throwable $t) {
+        $hasRequestedRole = false;
+    }
+
+    $reqRoleSelect = $hasRequestedRole ? "p.requested_role," : "NULL AS requested_role,";
+
     $sql = "
         SELECT 
             u.id, 
@@ -49,6 +65,7 @@ function handleGet(): void {
             p.instansi, 
             p.bio, 
             p.avatar_url,
+            {$reqRoleSelect}
             (SELECT GROUP_CONCAT(role) FROM user_roles WHERE user_id = u.id) AS roles_csv
         FROM users u
         LEFT JOIN profiles p ON u.id = p.id
@@ -64,15 +81,16 @@ function handleGet(): void {
         if (empty($roles)) $roles = ['pending'];
 
         return [
-            'id'         => $r['id'],
-            'email'      => $r['email'],
-            'full_name'  => $r['full_name'] ?? $r['email'],
-            'instansi'   => $r['instansi'] ?? '',
-            'bio'        => $r['bio'] ?? '',
-            'avatar_url' => $r['avatar_url'] ?? null,
-            'roles'      => $roles,
-            'role'       => $roles[0], // primary role
-            'created_at' => $r['created_at'],
+            'id'             => $r['id'],
+            'email'          => $r['email'],
+            'full_name'      => $r['full_name'] ?? $r['email'],
+            'instansi'       => $r['instansi'] ?? '',
+            'bio'            => $r['bio'] ?? '',
+            'avatar_url'     => $r['avatar_url'] ?? null,
+            'requested_role' => $r['requested_role'] ?? null,
+            'roles'          => $roles,
+            'role'           => $roles[0], // primary role
+            'created_at'     => $r['created_at'],
         ];
     }, $rows);
 

@@ -37,19 +37,49 @@ function handleRegister(): void {
     requireRegistrationOpen();
 
     $body = jsonBody();
+
+    // Validasi Cloudflare Turnstile Captcha
+    $turnstileToken = $body['turnstile_token'] ?? $body['cf_turnstile_response'] ?? '';
+    $captchaCheck = verifyTurnstileToken($turnstileToken);
+    if (!$captchaCheck['ok']) {
+        jsonResponse(['error' => $captchaCheck['error']], 400);
+    }
+
     $email    = trim($body['email'] ?? '');
     $password = $body['password'] ?? '';
     $fullName = trim($body['full_name'] ?? '');
     $instansi = trim($body['instansi'] ?? '');
+    $bio      = trim($body['bio'] ?? '');
+    $roleRaw  = strtolower(trim($body['role'] ?? 'kontributor'));
+
+    // Normalisasi alias role & validasi sesuai role yang ada di sistem (api/users.php)
+    $roleAliases = [
+        'administrator' => 'admin',
+        'user biasa'    => 'user',
+    ];
+    if (isset($roleAliases[$roleRaw])) {
+        $roleRaw = $roleAliases[$roleRaw];
+    }
+    $validRoles = ['kontributor', 'reviewer', 'admin', 'user'];
+    if ($roleRaw === '') {
+        $roleRaw = 'kontributor';
+    }
+    if (!in_array($roleRaw, $validRoles, true)) {
+        jsonResponse(['error' => 'Peran (role) yang dipilih tidak valid. Pilih: kontributor, reviewer, admin, atau user.'], 400);
+    }
 
     if (!$email || !$password) {
         jsonResponse(['error' => 'Email dan password wajib diisi'], 400);
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        jsonResponse(['error' => 'Format email tidak valid'], 400);
     }
     if (strlen($password) < 8) {
         jsonResponse(['error' => 'Password minimal 8 karakter'], 400);
     }
 
     $db = getDB();
+    ensureRegistrationTables($db);
 
     // Check duplicate
     $st = $db->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
@@ -68,12 +98,12 @@ function handleRegister(): void {
         $db->prepare('INSERT INTO users (id, email, encrypted_password, full_name, email_confirmed_at) VALUES (?, ?, ?, ?, NOW())')
            ->execute([$userId, $email, $hash, $name]);
 
-        // Insert profile
-        $db->prepare('INSERT INTO profiles (id, full_name, instansi) VALUES (?, ?, ?)')
-           ->execute([$userId, $name, $instansi ?: null]);
+        // Insert profile beserta requested_role & bio (jika diisi)
+        $db->prepare('INSERT INTO profiles (id, full_name, instansi, bio, requested_role) VALUES (?, ?, ?, ?, ?)')
+           ->execute([$userId, $name, $instansi ?: null, $bio ?: null, $roleRaw]);
 
         // Catatan: Akun baru tidak langsung diberi entri di user_roles sampai disetujui Admin.
-        // Di API & Admin Panel, pengguna tanpa role otomatis berstatus 'pending'.
+        // Di API & Admin Panel, pengguna tanpa role otomatis berstatus 'pending' dengan pengajuan role tersimpan di requested_role.
 
         $db->commit();
     } catch (\Exception $e) {
@@ -81,11 +111,20 @@ function handleRegister(): void {
         jsonResponse(['error' => 'Gagal mendaftarkan akun: ' . $e->getMessage()], 500);
     }
 
+    $roleLabels = [
+        'kontributor' => 'Kontributor',
+        'reviewer'    => 'Reviewer',
+        'admin'       => 'Administrator',
+        'user'        => 'User Biasa',
+    ];
+    $roleLabel = $roleLabels[$roleRaw] ?? ucfirst($roleRaw);
+
     // Do NOT issue JWT token automatically for pending registrations
     jsonResponse([
-        'ok'      => true,
-        'pending' => true,
-        'message' => 'Pendaftaran akun berhasil dikirim! Akun Anda saat ini sedang dalam proses peninjauan oleh Admin BTIKP Sultra.',
+        'ok'             => true,
+        'pending'        => true,
+        'requested_role' => $roleRaw,
+        'message'        => "Pendaftaran akun sebagai {$roleLabel} berhasil dikirim! Akun Anda saat ini sedang dalam proses peninjauan oleh Admin BTIKP Sultra.",
     ]);
 }
 
@@ -96,6 +135,13 @@ function handleLogin(): void {
 
     if (!$email || !$password) {
         jsonResponse(['error' => 'Email dan password wajib diisi'], 400);
+    }
+
+    // Validasi Cloudflare Turnstile Captcha
+    $turnstileToken = $body['turnstile_token'] ?? $body['cf_turnstile_response'] ?? '';
+    $captchaCheck = verifyTurnstileToken($turnstileToken);
+    if (!$captchaCheck['ok']) {
+        jsonResponse(['error' => $captchaCheck['error']], 400);
     }
 
     $db = getDB();

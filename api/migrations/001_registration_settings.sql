@@ -39,4 +39,7 @@ CREATE TABLE IF NOT EXISTS `registration_audit_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 4. Perluas tipe role di tabel user_roles agar mendukung 'pending'
-ALTER TABLE `user_roles` MODIFY COLUMN `role` ENUM('admin', 'reviewer', 'kontributor', 'user', 'pending') NOT NULL;
+ALTER TABLE `user_roles` MODIFY COLUMN `role` VARCHAR(50) NOT NULL;
+
+-- 5. Tambahkan kolom requested_role pada tabel profiles untuk menyimpan pilihan peran saat registrasi
+ALTER TABLE `profiles` ADD COLUMN IF NOT EXISTS `requested_role` VARCHAR(50) NULL DEFAULT NULL AFTER `instansi`;

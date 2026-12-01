@@ -86,6 +86,7 @@ function runMigrate(): void {
             `id` VARCHAR(64) PRIMARY KEY,
             `full_name` VARCHAR(255) NULL,
             `instansi` VARCHAR(255) NULL,
+            `requested_role` VARCHAR(50) NULL DEFAULT NULL,
             `bio` TEXT NULL,
             `avatar_url` VARCHAR(255) NULL,
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
